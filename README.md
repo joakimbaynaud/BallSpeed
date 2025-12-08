@@ -1,1 +1,3 @@
 # BallSpeed
+
+npm run dev
