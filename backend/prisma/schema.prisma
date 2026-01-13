@@ -2,26 +2,32 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
+// Enum removed for SQLite compatibility
+// AccountType: PLAYER, CLUB
 model User {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique
-  password  String   // Store the hashed password here
-  username  String   @unique
-  createdAt DateTime @default(now())
+  id          Int      @id @default(autoincrement())
+  email       String   @unique
+  password    String // Store the hashed password here
+  username    String   @unique
+  accountType String   @default("PLAYER")
+  createdAt   DateTime @default(now())
 
   // Relationship fields
-  sentFriendRequests     Friendship[] @relation("Requester")
-  receivedFriendRequests Friendship[] @relation("Receiver")
+  sentFriendRequests     Friendship[]     @relation("Requester")
+  receivedFriendRequests Friendship[]     @relation("Receiver")
+  clubMemberships        ClubMembership[]
+  sessions               Session[]
+  ownedClubs             Club[]           @relation("ClubOwner")
 
-  @@map("users") // Optional: set the table name
+  @@map("users")
 }
 
 model Friendship {
@@ -34,6 +40,57 @@ model Friendship {
   requester User @relation("Requester", fields: [requesterId], references: [id])
   receiver  User @relation("Receiver", fields: [receiverId], references: [id])
 
-  @@unique([requesterId, receiverId]) // Prevents duplicate requests
+  @@unique([requesterId, receiverId])
   @@map("friendships")
+}
+
+model Club {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  ownerId     Int
+  owner       User             @relation("ClubOwner", fields: [ownerId], references: [id])
+  memberships ClubMembership[]
+
+  @@map("clubs")
+}
+
+model ClubMembership {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  clubId   Int
+  role     String   @default("MEMBER") // MEMBER, ADMIN
+  status   String   @default("PENDING") // PENDING, ACCEPTED
+  joinedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@unique([userId, clubId])
+  @@map("club_memberships")
+}
+
+model Session {
+  id           Int                @id @default(autoincrement())
+  userId       Int
+  name         String?
+  startTime    DateTime           @default(now())
+  endTime      DateTime?
+  user         User               @relation(fields: [userId], references: [id])
+  measurements SpeedMeasurement[]
+
+  @@map("sessions")
+}
+
+model SpeedMeasurement {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  speed     Float    // km/h
+  timestamp DateTime @default(now())
+  shotType  String   @default("SERVE") // SERVE, FOREHAND, BACKHAND, etc.
+
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@map("speed_measurements")
 }
